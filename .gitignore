@@ -1,0 +1,7 @@
+# build output: never commit these (the .exe goes on GitHub Releases instead)
+target/
+dist/
+# captures can contain passwords and personal data
+*.pcap
+*.pcapng
+*.log

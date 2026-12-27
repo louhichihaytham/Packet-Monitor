@@ -1,0 +1,51 @@
+# Builds PacketMonitor.exe (Windows) and a Linux binary in the cloud.
+# Run it by hand (Actions tab -> "build releases" -> Run workflow) or push a tag such as v3.0.0,
+# which also attaches both files to a GitHub Release.
+name: build releases
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Npcap SDK (needed only to link)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://npcap.com/dist/npcap-sdk-1.13.zip -OutFile sdk.zip
+          Expand-Archive sdk.zip -DestinationPath npcap-sdk
+          "RUSTFLAGS=-L native=$PWD\npcap-sdk\Lib\x64" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - run: cargo build --release
+      - run: |
+          mkdir dist
+          copy target\release\packet-monitor.exe dist\PacketMonitor.exe
+        shell: cmd
+      - uses: actions/upload-artifact@v4
+        with: { name: PacketMonitor-windows, path: dist/PacketMonitor.exe }
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libpcap-dev libwebkit2gtk-4.1-dev libgtk-3-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - run: mkdir dist && cp target/release/packet-monitor dist/packet-monitor-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with: { name: PacketMonitor-linux, path: dist/packet-monitor-linux-x86_64 }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: artifacts/* }

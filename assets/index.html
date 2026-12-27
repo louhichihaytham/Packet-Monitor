@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Packet Monitor</title>
+<script>
+  try { var t = localStorage.getItem('pm-theme'); document.documentElement.dataset.theme = ['hacker','jarvis','light'].includes(t) ? t : 'hacker'; }
+  catch (e) { document.documentElement.dataset.theme = 'hacker'; }
+</script>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-view="dash">
+<div class="shell">
+
+  <aside class="side">
+    <div class="brand"><b>PACKET OS</b><small>v2.0.0</small></div>
+    <nav id="nav">
+      <button data-view="dash" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Dashboard</button>
+      <button data-view="apps"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/></svg>Apps</button>
+      <button data-view="net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Network</button>
+      <button data-view="pkts"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Packets</button>
+      <button data-view="alerts"><svg viewBox="0 0 24 24"><path d="M12 3l9 4v5c0 5-4 8-9 9-5-1-9-4-9-9V7z"/><path d="M12 8v5M12 16v.5"/></svg>Alerts<span class="badge" id="navAlerts">0</span></button>
+    </nav>
+    <div class="panel sidestatus">
+      <h2>System status</h2>
+      <div class="status" id="statusWord">OPTIMAL</div>
+      <small id="statusSub">All systems operational</small>
+      <canvas id="ringAttr"></canvas>
+      <small class="center">App detection</small>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><span id="viewTitle">dashboard</span></div>
+      <div class="logo" aria-label="Packet monitor">
+        <svg viewBox="0 0 40 34" width="34" height="30"><path d="M3 3h34L20 31z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9h16L20 23z" fill="currentColor"/></svg>
+        <span>PACKET MONITOR</span>
+      </div>
+      <div class="tools-top">
+        <span class="pill"><i class="live" id="live"></i><span id="state">Capturing</span></span>
+        <label class="field">App <select id="appSel"><option value="">All apps</option></select></label>
+        <button id="pauseBtn">Pause</button>
+        <button id="clearBtn">Clear</button>
+        <button id="exportBtn">Export CSV</button>
+        <button id="themeBtn" aria-label="Change theme">Theme</button>
+        <div class="clock"><b id="clock">--:--:--</b><small id="date"></small></div>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" hidden></div>
+    <div class="scope" id="scope"></div>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="view" id="v-dash">
+      <div class="grid dash">
+        <article class="panel a-ov">
+          <h2>Traffic overview</h2>
+          <div class="ovwrap">
+            <canvas id="ringOv"></canvas>
+            <div class="metrics">
+              <div class="metric"><span>Download</span><b id="m_down">0 bps</b><canvas id="sp_down"></canvas></div>
+              <div class="metric"><span>Upload</span><b id="m_up">0 bps</b><canvas id="sp_up"></canvas></div>
+              <div class="metric"><span>Packets / s</span><b id="m_pps">0</b><canvas id="sp_pps"></canvas></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel a-radar">
+          <h2>Network core <small id="coreSub">scanning</small></h2>
+          <canvas id="radar"></canvas>
+          <div class="corestats">
+            <div><span>Interfaces</span><b id="r_ifaces">0</b></div>
+            <div><span>Remote hosts</span><b id="r_hosts">0</b></div>
+            <div><span>Packets</span><b id="r_pkts">0</b></div>
+            <div><span>Data</span><b id="r_bytes">0 B</b></div>
+          </div>
+        </article>
+
+        <article class="panel a-apps">
+          <h2>Top apps <small>click to filter</small></h2>
+          <div id="appsTop"></div>
+        </article>
+
+        <article class="panel a-net">
+          <h2>Interfaces</h2>
+          <div id="ifacesMini"></div>
+        </article>
+
+        <article class="panel a-pulse">
+          <h2>Packet pulse <small>last 60 s</small></h2>
+          <canvas id="pulse"></canvas>
+        </article>
+
+        <article class="panel a-perf">
+          <h2>Performance analytics <small>last 90 s</small></h2>
+          <canvas id="chart"></canvas>
+          <div class="legend"><span><i class="swatch solid"></i>Download</span><span><i class="swatch dashed"></i>Upload</span></div>
+        </article>
+
+        <article class="panel a-feed">
+          <h2>Live feed <small>newest first</small></h2>
+          <div class="feed mono" id="feed"></div>
+        </article>
+
+        <article class="panel a-alerts">
+          <h2>Alerts &amp; reminders</h2>
+          <div id="alertsMini"></div>
+        </article>
+
+        <article class="panel a-proto">
+          <h2>Protocols</h2>
+          <div id="protocols" class="two"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ APPS ============ -->
+    <section class="view" id="v-apps">
+      <article class="panel">
+        <h2>Apps <small>click an app to filter the whole dashboard</small></h2>
+        <div class="tablewrap tall">
+          <table class="apps">
+            <thead><tr><th>App</th><th class="num">Packets</th><th class="num">Download</th><th class="num">Upload</th>
+              <th class="num">Total</th><th>Share</th><th>Main domain</th></tr></thead>
+            <tbody id="appRows"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ NETWORK ============ -->
+    <section class="view" id="v-net">
+      <div class="grid three">
+        <article class="panel"><h2>Interfaces</h2><div id="ifaces"></div></article>
+        <article class="panel"><h2>Top remote hosts</h2><div id="remote"></div></article>
+        <article class="panel"><h2>Busiest service ports</h2><div id="ports"></div></article>
+        <article class="panel span2"><h2>Conversations</h2><div id="convs"></div></article>
+        <article class="panel"><h2>Domains <small>DNS · HTTP · TLS</small></h2><div id="domains"></div></article>
+      </div>
+    </section>
+
+    <!-- ============ PACKETS (Wireshark-style) ============ -->
+    <section class="view" id="v-pkts">
+      <article class="panel ws">
+        <div class="wsbar">
+          <label class="fbar" id="fbarWrap"><span>Display filter</span>
+            <input id="dfilter" list="dfhist" autocomplete="off" spellcheck="false"
+              placeholder='ip.addr == 10.0.0.0/8 && tcp.port == 443 && app == "curl"   (press Enter)'
+              aria-label="Display filter">
+            <datalist id="dfhist"></datalist>
+          </label>
+          <button id="dfApply">Apply</button>
+          <button id="dfClear">Clear</button>
+          <select id="dfPreset" aria-label="Example filters">
+            <option value="">Examples…</option>
+            <option>tcp</option><option>udp</option><option>dns</option><option>http</option><option>tls</option>
+            <option>arp</option><option>icmp</option>
+            <option>tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0</option>
+            <option>tcp.flags.reset == 1</option>
+            <option>dns.qry.name contains "."</option>
+            <option>tls.sni contains "google"</option>
+            <option>ip.addr == 192.168.0.0/16</option>
+            <option>tcp.port in {80 443 8080}</option>
+            <option>frame.len &gt; 1000</option>
+            <option>direction == "in" &amp;&amp; tcp</option>
+          </select>
+          <span class="fmsg" id="fmsg"></span>
+        </div>
+        <div class="wsbar">
+          <label class="fbar small"><span>Capture filter</span>
+            <input id="bpf" autocomplete="off" spellcheck="false" placeholder="BPF, e.g. tcp port 443 and not host 10.0.0.1" aria-label="Capture filter">
+          </label>
+          <button id="bpfApply">Restart capture</button>
+          <span class="sep"></span>
+          <button id="openBtn">Open…</button>
+          <button id="saveBtn">Save…</button>
+          <button id="colorBtn" aria-pressed="true">Colors: on</button>
+          <button id="timeBtn">Time: since start</button>
+          <button id="follow" aria-pressed="true">Auto-scroll: on</button>
+        </div>
+        <div class="tablewrap fill" id="tw" tabindex="0" aria-label="Packet list">
+          <table class="plist">
+            <thead><tr><th class="num">No.</th><th id="thTime">Time</th><th>Source</th><th>Destination</th>
+              <th>Protocol</th><th class="num">Length</th><th>App</th><th>Info</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="pane tree mono" id="tree" aria-label="Packet details"><div class="empty">Select a packet to see its protocol tree. Double-click a field to use it as a filter.</div></div>
+        <div class="pane" aria-label="Packet bytes"><pre id="hexv" class="mono"></pre></div>
+        <div class="wsstatus" id="wsstatus"></div>
+      </article>
+    </section>
+
+    <!-- ============ ALERTS ============ -->
+    <section class="view" id="v-alerts">
+      <article class="panel"><h2>Alerts</h2><div id="alertsFull"></div></article>
+    </section>
+  </div>
+</div>
+
+<input type="file" id="fileIn" accept=".pcap,.cap,.pcapng" hidden>
+<div id="ctx" class="ctx" hidden></div>
+<div id="streamModal" class="modal" hidden>
+  <div class="mbox panel">
+    <h2 id="smTitle">Follow stream</h2>
+    <div class="smeta" id="smMeta"></div>
+    <div class="smtools">
+      <label><input type="radio" name="smmode" value="ascii" checked> ASCII</label>
+      <label><input type="radio" name="smmode" value="hex"> Hex dump</label>
+      <span class="sep"></span>
+      <span class="key"><i class="cli">■</i> client → server</span>
+      <span class="key"><i class="srv">■</i> server → client</span>
+      <span class="sep"></span>
+      <button id="smFilter">Filter this stream</button>
+      <button id="smClose">Close</button>
+    </div>
+    <pre id="smBody" class="mono"></pre>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
